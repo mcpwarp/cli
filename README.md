@@ -52,12 +52,6 @@ sha256sum -c checksums.txt --ignore-missing       # Linux
 Get-FileHash .\mcpwarp_<version>_windows_amd64.zip -Algorithm SHA256   # Windows, compare against the matching line in checksums.txt
 ```
 
-On macOS, the binary is unsigned/un-notarized, so a manual download needs the quarantine attribute removed once:
-
-```sh
-xattr -d com.apple.quarantine ./mcpwarp
-```
-
 ### Staying up to date
 
 mcpwarp checks for updates once a day when run on an interactive terminal, and prints the notice with the upgrade command for your install method. Opt out with `MCPWARP_NO_UPDATE_NOTIFIER=1`; the check is also skipped when `CI` is set.

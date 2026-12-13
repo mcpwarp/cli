@@ -220,7 +220,7 @@ Plain mode prints one line per `ServiceChanged`, its only place for a public URL
 - **In-process fake tunnel**: `wsmixer.AcceptConn` (exported, `wsmixer/accept.go:81`) behind a `net/http` test server — preferred over `cmd/conformance-adapter` (a stdin/stdout harness for cross-SDK runs), which means a subprocess per test.
 - **Parity gate, a different job**: run Node's existing e2e suites (conformance-adapter-driven) against the Go binary — right tool for "does the binary behave like Node against a real tunnel."
 - **E2E scenarios** mirroring Node, shipped: tunnel register/registered/unregister-on-shutdown (in-process fake tunnel, `internal/cli`'s `up_e2e_posix_test.go`), relay HTTP-over-stream, bridge initialize. **Follow-ups**: MCP v2 (stateless) serving, GET push, and crash-recovery *through the tunnel* end-to-end have no Go equivalent yet — today's bridge-level tests cover them directly against the bridge, not via a fake tunnel connection.
-- **CI**: real (`.github/workflows/ci.yml`), two jobs — `test`: build/vet/gofmt(ubuntu)/`-race`, matrixed ubuntu/macos/windows (process-group kill, NDJSON framing are platform-sensitive); `goreleaser-check`: `check`, `build --snapshot --single-target`, smoke-asserts `--version` isn't `dev` (ldflags applied). `release.yml`: `v*` tag → `goreleaser release`, tap/bucket tokens.
+- **CI**: real (`.github/workflows/ci.yml`), two jobs — `test`: build/vet/gofmt(ubuntu)/`-race`, matrixed ubuntu/macos/windows (process-group kill, NDJSON framing are platform-sensitive); `goreleaser-check`: `check`, `build --snapshot --single-target`, smoke-asserts `--version` isn't `dev` (ldflags applied). `release.yml`: `v*` tag → `goreleaser release`, tap/bucket tokens, macOS signing/notary secrets (from the `release` environment, `v*` tags only).
 
 ## 11. Distribution
 
@@ -228,7 +228,7 @@ Plain mode prints one line per `ServiceChanged`, its only place for a public URL
 - `nfpms` for `.deb`/`.rpm`/`.apk`; `homebrew_casks` (covers macOS and Linux Homebrew — `brews:` is hard-deprecated since goreleaser v2.16; nfpm covers non-Homebrew Linux) and `scoops` for Homebrew/Scoop; sha256 `checksum`. Homebrew 6+ requires `brew trust --tap mcpwarp/tap` once before installing from this tap.
 - Version via `-ldflags "-X main.version=..."` from the git tag. The runtime update notice lives in `internal/update` (see §2), not here — `release.prerelease: auto` is what keeps a prerelease tag (e.g. `v1.0.0-rc.1`) off `/releases/latest`, and therefore out of the notice too, since `internal/update.Check` only ever compares against that endpoint.
 - **License:** MIT (decided 2026-09-05). `nfpms`/`homebrew_casks`/`scoops` declare `MIT`, matching the repo's `LICENSE` file.
-- **Signing/notarization deferred** — Pro feature or custom post-hook; not needed for v1.
+- **Signing/notarization:** `notarize.macos` (quill, GoReleaser OSS) signs the darwin binaries with a Developer ID certificate and notarizes them before archiving. The secrets live in the `release` GitHub environment, limited to `v*` tags; a tag release fails if any is missing (`release.yml` checks before GoReleaser runs). The binaries aren't stapled — plain Mach-O can't be — so Gatekeeper checks the ticket online.
 
 ## 12. Milestones
 

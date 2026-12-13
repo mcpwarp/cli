@@ -15,6 +15,8 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Holds the MACOS_* secrets, deployable only from v* tags.
+    environment: release
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,6 +37,25 @@ jobs:
           EOF
           chmod 600 ~/.ssh/known_hosts
 
+      # A missing secret arrives as an empty env var, and GoReleaser signs but
+      # silently skips notarization when any notary field is empty.
+      - name: Require macOS signing secrets
+        env:
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+        run: |
+          missing=0
+          for name in MACOS_SIGN_P12 MACOS_SIGN_PASSWORD MACOS_NOTARY_ISSUER_ID MACOS_NOTARY_KEY_ID MACOS_NOTARY_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::secret $name is missing or empty"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       - uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
@@ -54,3 +75,9 @@ jobs:
           # https://github.com/goreleaser/goreleaser/blob/main/www/content/customization/publish/homebrew_casks.md
           HOMEBREW_TAP_SSH_KEY: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
           SCOOP_BUCKET_SSH_KEY: ${{ secrets.SCOOP_BUCKET_SSH_KEY }}
+          # The P12 and the .p8 are stored base64-encoded.
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}

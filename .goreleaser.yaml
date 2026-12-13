@@ -12,7 +12,6 @@
 #  - https://github.com/goreleaser/goreleaser/blob/main/www/content/customization/general/git.md
 #  - https://github.com/goreleaser/goreleaser/blob/main/www/content/customization/publish/snapshots.md
 #  - https://github.com/goreleaser/goreleaser/blob/main/www/content/customization/sign/notarize.md
-#  - https://github.com/goreleaser/goreleaser/blob/main/www/content/blog/rust-zig.md (signs: cosign example)
 version: 2
 
 project_name: mcpwarp
@@ -108,21 +107,6 @@ homebrew_casks:
     description: "CLI for tunneling and bridging MCP servers."
     license: MIT
     commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
-    # Signing/notarization deferred (see note near `signs:` below) — strip the
-    # quarantine bit on install instead. Not `hooks.post.install`: that emits
-    # a `postflight` block, deprecated since Homebrew 7.0.0 and warned on by
-    # every brew command touching the cask. GoReleaser v2.18 has no option
-    # for `postflight_steps`, so it goes in custom_block; switch to
-    # `hooks.post.install_steps` with `{{ .StagedPath }}` once
-    # goreleaser/goreleaser#6873 ships (v2.19). The `run` step needs
-    # Homebrew >= 6.0.13. The whole cask passes through GoReleaser's
-    # template engine, so Homebrew's own {{staged_path}} token is escaped.
-    custom_block: |
-      on_macos do
-        postflight_steps do
-          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{staged_path}}" }}/mcpwarp"]
-        end
-      end
     skip_upload: auto
 
 scoops:
@@ -145,30 +129,23 @@ scoops:
 release:
   prerelease: auto
 
-# Signing/notarization deferred per docs/DESIGN.md §11 (Pro feature or custom
-# post-hook; not needed for v1). Stub left here for when it's picked back up:
-#
-# signs:
-#   - cmd: cosign
-#     certificate: "${artifact}.pem"
-#     artifacts: checksum
-#     args:
-#       - sign-blob
-#       - "--output-certificate=${certificate}"
-#       - "--output-signature=${signature}"
-#       - "${artifact}"
-#       - "--yes"
-#
-# notarize:
-#   macos:
-#     - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
-#       sign:
-#         certificate: "{{ .Env.MACOS_SIGN_P12 }}"
-#         password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
-#       notarize:
-#         issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
-#         key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
-#         key: "{{ .Env.MACOS_NOTARY_KEY }}"
+# A tag release always signs, so a missing certificate fails it; empty notary
+# fields would sign but skip notarization, which release.yml's preflight step
+# guards against. A snapshot signs only when the secrets are present. Plain
+# Mach-O can't be stapled, so Gatekeeper checks the ticket online. quill's
+# JWT lives timeout + 2m, and Apple caps it at 20m.
+notarize:
+  macos:
+    - enabled: '{{ or (not .IsSnapshot) (isEnvSet "MACOS_SIGN_P12") }}'
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+        timeout: 18m
 
 snapshot:
   # "-next-dev", not "-next": internal/update's releaseVersionPattern

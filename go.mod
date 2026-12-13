@@ -2,7 +2,7 @@ module github.com/mcpwarp/cli
 
 go 1.25.0
 
-toolchain go1.27.0
+toolchain go1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.2.1
